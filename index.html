@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每周配菜助手</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+    :root {
+      --bg:#fff8ef; --surface:#fffdf8; --surface2:#fff1df; --border:#f2cfaa;
+      --accent:#ff9b42; --accent2:#66b38f; --meat:#d4654a; --veg:#4ea36b;
+      --text:#2f1f12; --text2:#6a4f3b; --radius:14px;
+      --glow:0 0 24px rgba(255,155,66,.22);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      font-family:'Noto Sans SC',sans-serif;
+      background:var(--bg);color:var(--text);min-height:100vh;
+      background-image:
+        radial-gradient(circle at 14% 12%,rgba(255,196,134,.45) 0%,transparent 38%),
+        radial-gradient(circle at 88% 18%,rgba(153,221,190,.35) 0%,transparent 36%);
+    }
+    body::before{content:'🍳';position:fixed;left:2rem;top:1.2rem;font-size:1.4rem;opacity:.5;pointer-events:none;animation:floaty 5s ease-in-out infinite}
+    body::after{content:'🥬';position:fixed;right:2rem;top:1.3rem;font-size:1.35rem;opacity:.5;pointer-events:none;animation:floaty 6s ease-in-out infinite reverse}
+    header::before{content:'🍅 🧅 🥕';display:block;font-size:1rem;letter-spacing:.35rem;opacity:.68;margin-bottom:.45rem}
+    header::after{content:'🥚 🥬 🍤';display:block;font-size:1rem;letter-spacing:.35rem;opacity:.62;margin-top:.45rem}
+    @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+    .kawaii-decor{position:fixed;inset:0;pointer-events:none;z-index:5}
+    .kcat{position:fixed;filter:drop-shadow(0 3px 6px rgba(90,50,20,.22));opacity:.9}
+    .kcat.c1{left:18px;top:128px;font-size:2rem;transform:rotate(-8deg)}
+    .kcat.c2{right:20px;top:140px;font-size:1.9rem;transform:rotate(10deg)}
+    .kcat.c3{left:36px;bottom:24px;font-size:1.5rem;opacity:.65}
+    .kcat.c4{right:26px;bottom:24px;font-size:1.5rem;opacity:.65}
+
+    .add-form,.nutr-section,.day-card{position:relative}
+    .add-form::before{
+      content:'ฅ^•ﻌ•^ฅ';position:absolute;right:14px;top:-13px;font-size:.82rem;
+      background:#fff3df;border:1px solid var(--border);border-radius:999px;padding:2px 8px;color:#9c6a45;
+    }
+    .nutr-section::before{
+      content:'🐾';position:absolute;left:12px;top:-11px;font-size:1rem;background:#fff3df;
+      border:1px solid var(--border);width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
+    }
+    .day-card::after{content:'🐱';position:absolute;right:8px;top:-13px;font-size:.85rem;opacity:.5}
+
+    header{text-align:center;padding:40px 24px 20px;border-bottom:1px solid var(--border)}
+    header h1{
+      font-family:'Noto Serif SC',serif;font-size:2.2rem;font-weight:700;
+      letter-spacing:.1em;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      margin-bottom:6px;
+    }
+    header p{color:var(--text2);font-size:.9rem;letter-spacing:.05em}
+    .layout{
+      display:grid;grid-template-columns:360px 1fr;
+      max-width:1400px;margin:0 auto;
+      min-height:calc(100vh - 120px);
+    }
+    /* LEFT */
+    .left-panel{border-right:1px solid var(--border);padding:24px 20px;display:flex;flex-direction:column;gap:20px}
+    .sec-title{
+      font-family:'Noto Serif SC',serif;font-size:.95rem;font-weight:600;
+      color:var(--accent);letter-spacing:.08em;margin-bottom:10px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .sec-title::before{content:'';display:inline-block;width:3px;height:15px;background:var(--accent);border-radius:2px}
+    .add-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+    .form-row{display:flex;gap:8px;margin-bottom:10px}
+    input[type=text],select{
+      background:var(--bg);border:1px solid var(--border);border-radius:8px;
+      color:var(--text);font-family:'Noto Sans SC',sans-serif;font-size:.86rem;
+      padding:8px 11px;outline:none;transition:border-color .2s;
+    }
+    input[type=text]:focus,select:focus{border-color:var(--accent)}
+    input[type=text]{flex:1}
+    select option{background:var(--surface2)}
+    .tag-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+    .tag{
+      padding:3px 9px;border-radius:20px;font-size:.75rem;cursor:pointer;
+      border:1px solid transparent;transition:all .2s;user-select:none;
+      background:var(--surface2);color:var(--text2);border-color:var(--border);
+    }
+    .tag.selected{background:rgba(232,184,109,.15);color:var(--accent);border-color:var(--accent)}
+    .btn{border:none;border-radius:8px;cursor:pointer;font-family:'Noto Sans SC',sans-serif;font-size:.86rem;font-weight:500;padding:8px 16px;transition:all .2s;letter-spacing:.04em}
+    .btn-primary{background:var(--accent);color:#0f1117;width:100%}
+    .btn-primary:hover{background:#f0c87a;box-shadow:var(--glow)}
+    .btn-danger{background:transparent;border:1px solid #c0392b;color:#e74c3c;padding:3px 7px;font-size:.72rem;border-radius:5px}
+    .btn-danger:hover{background:rgba(231,76,60,.1)}
+    .lib-section{flex:1;display:flex;flex-direction:column;overflow:hidden}
+    .lib-filter{display:flex;gap:5px;margin-bottom:10px}
+    .f-btn{
+      padding:4px 11px;border-radius:20px;border:1px solid var(--border);
+      background:transparent;color:var(--text);font-size:.78rem;cursor:pointer;
+      transition:all .2s;font-family:'Noto Sans SC',sans-serif;
+    }
+    .f-btn.active{background:var(--surface2);color:var(--text);border-color:var(--accent)}
+    .dish-list{
+      overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:5px;
+      max-height:420px;padding-right:3px;
+    }
+    .dish-list::-webkit-scrollbar{width:3px}
+    .dish-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+    .dish-item{
+      background:var(--surface);border:1px solid var(--border);border-radius:8px;
+      padding:9px 12px;display:flex;align-items:center;gap:9px;
+      animation:slideIn .25s ease;
+    }
+    @keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+    .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .dot-meat{background:var(--meat)}.dot-veg{background:var(--veg)}
+    .dish-name{flex:1;min-width:0;font-size:.86rem;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.35}
+    .dish-tags{display:flex;gap:3px;flex-wrap:wrap}
+    .mtag{
+      padding:2px 6px;border-radius:10px;font-size:.68rem;
+      background:var(--surface2);color:var(--text2);
+    }
+    .mtag.oily{color:#e07c5a}.mtag.light{color:#6db8a8}.mtag.spicy{color:#e0bc5a}
+    .mtag.cool{color:#5ab0e0}.mtag.warm{color:#e08a5a}
+    .mtag.protein{color:#e07cb8}.mtag.fiber{color:#8ae06d}.mtag.soup{color:#ff9f7f}.mtag.vitamin{color:#ffd36d}
+    .mtag.more{color:var(--text2);border:1px dashed var(--border)}
+    
+    
+    
+
+    .tool-row{display:flex;flex-wrap:wrap;gap:8px}
+
+    .btn,.pref-btn{position:relative;overflow:hidden}
+    .btn:hover::after,.pref-btn:hover::after{
+      content:'🐾';position:absolute;right:6px;top:-6px;font-size:.72rem;opacity:.78;animation:pawpop .36s ease;
+    }
+    @keyframes pawpop{0%{transform:scale(.4) translateY(4px);opacity:0}100%{transform:scale(1) translateY(0);opacity:.78}}
+
+    .pref-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:-8px}
+    .pref-label{font-size:.8rem;color:var(--text2)}
+    .pref-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:.76rem;cursor:pointer;transition:all .2s}
+    .pref-btn.active{border-color:var(--accent);background:#ffe7ca;color:#7b461a;font-weight:600}
+    .shopping-btn{margin-left:auto}
+
+    .shopping-wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:340px;overflow:auto;padding-right:4px}
+    .shop-col{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px}
+    .shop-col h4{font-size:.84rem;margin-bottom:8px;color:var(--text)}
+    .shop-col ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+    .shop-col li{font-size:.78rem;color:var(--text2)}
+    .btn-ghost{
+      background:transparent;border:1px solid var(--border);color:var(--text);
+      padding:7px 12px;border-radius:8px;font-size:.8rem;cursor:pointer;
+    }
+    .btn-ghost:hover{border-color:var(--accent2);color:var(--text)}
+    .btn-accent2{background:linear-gradient(135deg,var(--accent2),#78d7c4);color:#081312}
+    .btn-accent2:hover{filter:brightness(1.07)}
+    .helper-line{font-size:.76rem;color:var(--text2);line-height:1.6}
+    /* RIGHT */
+    .right-panel{padding:24px 28px;display:flex;flex-direction:column;gap:20px}
+    .plan-header{display:flex;align-items:center;justify-content:space-between}
+    .plan-header h2{font-family:'Noto Serif SC',serif;font-size:1.25rem;font-weight:600}
+    .btn-random{
+      background:linear-gradient(135deg,var(--accent),#d4965a);color:#0f1117;
+      padding:10px 26px;border-radius:10px;font-size:.92rem;font-weight:700;
+      letter-spacing:.06em;border:none;cursor:pointer;transition:all .25s;
+      display:flex;align-items:center;gap:7px;font-family:'Noto Sans SC',sans-serif;
+      box-shadow:var(--glow);
+    }
+    .btn-random:hover{transform:translateY(-2px);box-shadow:0 0 36px rgba(232,184,109,.28)}
+    .btn-random:active{transform:translateY(0)}
+    .dice{font-size:1.15rem}
+    .rolling .dice{animation:spin .5s ease}
+    @keyframes spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.3)}100%{transform:rotate(360deg) scale(1)}}
+    .week-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+    .day-card{
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--radius);overflow:hidden;transition:border-color .3s;
+    }
+    .day-card.revealing{animation:cardReveal .4s ease forwards}
+    @keyframes cardReveal{0%{opacity:.4;transform:scale(.96)}60%{transform:scale(1.02)}100%{opacity:1;transform:scale(1)}}
+    .day-header{
+      padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+      font-family:'Noto Serif SC',serif;font-weight:600;font-size:.92rem;
+      text-align:center;letter-spacing:.08em;
+    }
+    .day-cat{font-size:.86rem;opacity:.82;margin-left:4px}
+    .day-meals{padding:12px;display:flex;flex-direction:column;gap:9px}
+    .meal-slot{
+      border-radius:8px;padding:11px;min-height:68px;
+      display:flex;flex-direction:column;justify-content:center;gap:3px;
+      cursor:pointer;transition:all .2s;position:relative;
+    }
+    .meal-slot:hover{filter:brightness(1.12)}
+    .meat-slot{background:rgba(224,124,90,.08);border:1px solid rgba(224,124,90,.2)}
+    .veg-slot{background:rgba(109,184,109,.08);border:1px solid rgba(109,184,109,.2)}
+    .slot-label{font-size:.7rem;font-weight:500;letter-spacing:.06em;opacity:.6}
+    .meat-slot .slot-label{color:var(--meat)}.veg-slot .slot-label{color:var(--veg)}
+    .slot-name{font-size:.88rem;font-weight:500;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all}
+    .slot-empty{color:var(--text2);font-size:.8rem;opacity:.45;text-align:center}
+    .slot-ftags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+    /* nutrition */
+    .nutr-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px}
+    .nutr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+    .nutr-item{text-align:center}
+    .nutr-label{font-size:.72rem;color:var(--text2);margin-bottom:5px}
+    .nutr-bar-wrap{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden}
+    .nutr-bar{height:100%;border-radius:3px;transition:width .6s ease}
+    .nutr-val{font-size:.8rem;margin-top:4px;font-weight:500}
+    .tip-box{
+      background:var(--surface2);border-left:3px solid var(--accent2);
+      border-radius:0 8px 8px 0;padding:11px 14px;
+      font-size:.82rem;color:var(--text2);line-height:1.75;
+    }
+    .tip-box strong{color:var(--accent2)}
+    /* modal */
+    .overlay{
+      position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+      display:flex;align-items:center;justify-content:center;z-index:100;
+      opacity:0;pointer-events:none;transition:opacity .2s;
+    }
+    .overlay.open{opacity:1;pointer-events:all}
+    .modal{
+      background:var(--surface);border:1px solid var(--border);border-radius:16px;
+      padding:26px;width:340px;max-width:90vw;
+      transform:translateY(14px);transition:transform .25s;
+    }
+    .overlay.open .modal{transform:translateY(0)}
+    .modal h3{font-family:'Noto Serif SC',serif;font-size:1.05rem;margin-bottom:14px}
+    .modal-list{
+      display:flex;flex-direction:column;gap:5px;
+      max-height:280px;overflow-y:auto;margin-bottom:14px;
+    }
+    .modal-item{
+      padding:9px 12px;border-radius:8px;
+      background:var(--surface2);border:1px solid var(--border);
+      cursor:pointer;display:flex;align-items:center;gap:9px;
+      font-size:.86rem;transition:all .15s;
+    }
+    .modal-item:hover{border-color:var(--accent);background:rgba(232,184,109,.05)}
+    .btn-close{
+      background:transparent;border:1px solid var(--border);color:var(--text);
+      width:100%;padding:8px;border-radius:8px;cursor:pointer;
+      font-family:'Noto Sans SC',sans-serif;font-size:.84rem;
+    }
+    .btn-close:hover{border-color:var(--text2);color:var(--text)}
+    /* toast */
+    .toast{
+      position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+      background:var(--surface2);border:1px solid var(--border);
+      padding:10px 22px;border-radius:30px;font-size:.84rem;
+      opacity:0;transition:all .3s;pointer-events:none;z-index:200;
+    }
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    @media(max-width:900px){
+      .layout{grid-template-columns:1fr}
+      .left-panel{border-right:none;border-bottom:1px solid var(--border)}
+      .week-grid{grid-template-columns:repeat(3,1fr)}
+      .nutr-grid{grid-template-columns:repeat(2,1fr)}
+      .shopping-wrap{grid-template-columns:1fr}
+    }
+    @media(max-width:600px){
+      .week-grid{grid-template-columns:repeat(2,1fr)}
+      header h1{font-size:1.6rem}
+      .pref-row{gap:6px}
+      .pref-btn{font-size:.72rem;padding:3px 8px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>每周配菜助手 🍲</h1>
+    <p>厨房友好 · 家常实用 · 今天吃什么不发愁</p>
+  </header>
+
+  <div class="kawaii-decor" aria-hidden="true">
+    <span class="kcat c1">🐈</span>
+    <span class="kcat c2">🐈‍⬛</span>
+    <span class="kcat c3">🐾</span>
+    <span class="kcat c4">🐾</span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT PANEL -->
+    <aside class="left-panel">
+      <div class="add-form">
+        <div class="sec-title">添加菜品</div>
+        <div class="form-row">
+          <input type="text" id="dishInput" placeholder="输入菜名…" />
+          <select id="typeSelect">
+            <option value="meat">荤菜</option>
+            <option value="veg">素菜</option>
+          </select>
+        </div>
+        <div class="tag-row" id="flavorTags"></div>
+        <button class="btn btn-primary" onclick="addDish()">＋ 加入菜库</button>
+        <div class="tool-row" style="margin-top:10px">
+          <button class="btn btn-ghost" onclick="openTagEditor()">编辑标签体系</button>
+          <button class="btn btn-ghost" onclick="exportData()">导出备份</button>
+          <button class="btn btn-ghost btn-accent2" onclick="triggerImport()">导入备份</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none" />
+        </div>
+        <div class="helper-line" style="margin-top:8px">建议每次调整后导出 JSON 备份；即使浏览器清理缓存也能一键恢复。</div>
+      </div>
+
+      <div class="lib-section">
+        <div class="sec-title">菜库</div>
+        <div class="lib-filter">
+          <button class="f-btn active" onclick="filterLib('all',this)">全部</button>
+          <button class="f-btn" onclick="filterLib('meat',this)">荤菜</button>
+          <button class="f-btn" onclick="filterLib('veg',this)">素菜</button>
+        </div>
+        <div class="dish-list" id="dishList"></div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL -->
+    <main class="right-panel">
+      <div class="plan-header">
+        <h2 id="weekLabel">本周配菜计划</h2>
+        <button class="btn-random" id="randomBtn" onclick="randomPlan()">
+          <span class="dice">🎲</span> 随机配菜
+        </button>
+      </div>
+
+      <div class="pref-row">
+        <span class="pref-label">一键偏好：</span>
+        <button class="pref-btn active" data-mode="balanced" onclick="setPreferenceMode('balanced')">均衡</button>
+        <button class="pref-btn" data-mode="slim" onclick="setPreferenceMode('slim')">减脂日</button>
+        <button class="pref-btn" data-mode="hearty" onclick="setPreferenceMode('hearty')">下饭日</button>
+        <button class="pref-btn" data-mode="light" onclick="setPreferenceMode('light')">清淡日</button>
+        <button class="pref-btn" data-mode="soup" onclick="setPreferenceMode('soup')">汤菜日</button>
+        <button class="btn btn-ghost shopping-btn" onclick="openShoppingList()">🧺 购物清单</button>
+      </div>
+
+      <div class="week-grid" id="weekGrid"></div>
+
+      <div class="nutr-section">
+        <div class="sec-title">本周营养概览</div>
+        <div class="nutr-grid" id="nutrGrid"></div>
+      </div>
+
+      <div class="tip-box" id="tipBox">
+        <strong>配菜建议：</strong>点击「随机配菜」按钮，系统将根据营养均衡原则自动为本周搭配菜品，荤素互补，轻重交替。
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h3 id="modalTitle">选择菜品</h3>
+      <div class="modal-list" id="modalList"></div>
+      <button class="btn-close" onclick="closeModal()">取消</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="tagOverlay">
+    <div class="modal" style="width:560px;max-width:95vw">
+      <h3 id="tagModalTitle">编辑营养标签体系</h3>
+      <div class="helper-line" style="margin-bottom:10px">可修改标签名称（键值不变，历史数据可兼容）</div>
+      <div id="tagEditorList" class="modal-list" style="max-height:320px"></div>
+      <div class="tool-row">
+        <button class="btn btn-primary" style="flex:1" onclick="saveTagLabels()">保存标签</button>
+        <button class="btn-close" style="flex:1" onclick="closeTagEditor()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="shoppingOverlay">
+    <div class="modal" style="width:640px;max-width:96vw">
+      <h3>本周购物清单 🧺</h3>
+      <div class="shopping-wrap" id="shoppingListContent"></div>
+      <div class="tool-row" style="margin-top:12px">
+        <button class="btn btn-primary" style="flex:1" onclick="copyShoppingList()">复制清单</button>
+        <button class="btn btn-ghost" style="flex:1" onclick="exportShoppingListTxt()">导出TXT</button>
+        <button class="btn-close" style="flex:1" onclick="closeShoppingList()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  // ─── DATA ───────────────────────────────────────────────────────────────
+  const DAYS = ['周一','周二','周三','周四','周五'];
+  const DEFAULT_FLAVOR_LABELS = {
+    oily:'重油', light:'清淡', spicy:'辛辣', cool:'爽口', warm:'温补', protein:'高蛋白', fiber:'高纤维', soup:'汤羹', vitamin:'蔬菜多'
+    
+  };
+  const STORAGE_KEYS = {
+    dishes:'mealplanner:dishes:v2',
+    weekPlan:'mealplanner:weekPlan:v2',
+    flavorLabels:'mealplanner:flavorLabels:v2',
+    backupHint:'mealplanner:backupHint:v1'
+  };
+
+  const FLAVOR_ORDER = ['oily','light','spicy','cool','warm','protein','fiber','soup','vitamin'];
+
+  const DEFAULT_DISHES = [];
+
+  const USER_ADDED_DISHES = [
+    ...[
+      '口蘑炒牛肉','娃娃菜肉丸汤','豆芽炒牛肉','宫保鸡丁','黑椒牛柳杏鲍菇','蒜蓉粉丝蒸虾','炸茄盒','蒜香鸡翅（蜂蜜）','蜜汁鸡腿肉','红烧肉',
+      '葱烧鸡腿（蜂蜜）','照烧鸡腿','菠菜丸子汤','莴笋肉丸汤','菠萝排骨','羊肉冬瓜汤','小炒牛肉','可乐虾仁','回锅肉','排骨（红烧 / 糖醋）',
+      '番茄虾滑','排骨炖土豆 / 豆角','番茄肥牛','潮汕牛肉丸萝卜汤','椒盐虾仁','紫菜肉片汤','鱼香肉丝','鱼丸菠菜汤','可乐鸡翅','猪肝菠菜汤',
+      '肥牛卷金针菇','油豆腐嵌肉','照烧肥牛','茄汁虾仁','山药小炒鸡','葱爆羊肉','猪肉炒豆芽','五花肉炖豆角','五花肉炖酸菜','无水罗宋汤',
+      '土豆炖鸡腿肉','莴笋炒牛肉','白灼大虾','肉沫鸡蛋','水煮肉片','胡萝卜炒牛肉'
+    ].map(name => ({name, type:'meat', flavors:['rich','protein']})),
+
+    ...[
+      '柿子炒鸡蛋','蚝油焖生菜','黄瓜炒虾仁','苦瓜煎蛋','小白菜炒鸡蛋','香肠娃娃菜','清炒藕丁（酸辣 / 糖醋）','洋葱炒鸡蛋','菠菜炒鸡蛋','土豆丝炒胡萝卜',
+      '干煸四季豆','土豆丝炒芹菜','鱼香茄条','西葫芦炒肉','肉沫茄子','西葫芦炒鸡蛋','荷塘小炒','黄瓜炒鸡蛋','肉沫豆腐','西兰花炒虾仁',
+      '大头菜炒粉','火爆大头菜','菠菜鸡蛋汤','凉拌皮蛋黄瓜','风味土豆片','凉拌菠菜白煮蛋','醋溜豆芽','韭黄炒鸡蛋','素炒茼蒿','拍黄瓜',
+      '平菇炒肉','芹菜炒肉','番茄鸡蛋汤','清炒油麦菜','土豆萝卜丝炸丸子','莴笋炒肉','糖醋荷包蛋','长豆炒肉','拍黄瓜','清炒笋丝',
+      '蒜蓉西兰花','干锅花菜','小炒白玉菇'
+    ].map(name => ({name, type:'veg', flavors:['light','fiber']})),
+  ];
+
+  const EXTRA_DISHES = [];
+  const ALLOWED_DISH_NAMES = new Set(USER_ADDED_DISHES.map(d=>d.name));
+  /*
+    {name:'__REMOVE__', type:'meat', flavors:['light','protein']},
+    {name:'蒜香三文鱼', type:'meat', flavors:['light','protein']},
+    {name:'青椒牛柳', type:'meat', flavors:['spicy','protein']},
+    {name:'冬瓜海带排骨汤', type:'meat', flavors:['light','protein']},
+    {name:'芦笋炒虾仁', type:'meat', flavors:['light','protein','fiber']},
+    {name:'清炒上海青', type:'veg', flavors:['light','fiber']},
+    {name:'蒜蓉空心菜', type:'veg', flavors:['light','fiber']},
+    {name:'木耳山药小炒', type:'veg', flavors:['light','fiber']},
+    {name:'凉拌海带丝', type:'veg', flavors:['cool','light','fiber']},
+    {name:'香菇青菜', type:'veg', flavors:['light','fiber']},
+  ];
+
+  */
+
+  function buildSeedDishes(){
+    const merged = [...DEFAULT_DISHES, ...USER_ADDED_DISHES, ...EXTRA_DISHES];
+    const seen = new Set();
+    const unique = [];
+    merged.forEach(d=>{
+      if(seen.has(d.name)) return;
+      seen.add(d.name);
+      unique.push({name:d.name, type:d.type, flavors:[...d.flavors]});
+    });
+    return unique.map((d, i)=>({id:i+1, ...d}));
+  }
+
+  function inferCommonFlavors(name, type, base=[]){
+    const tags = new Set((Array.isArray(base)?base:[]).filter(t=>FLAVOR_ORDER.includes(t)));
+    const n = name || '';
+    const hasAny = (...arr)=>arr.some(k=>n.includes(k));
+    if(hasAny('汤')) tags.add('soup');
+    if(hasAny('清','白灼','凉拌','蒸')) tags.add('light');
+    if(hasAny('炸','红烧','干锅','回锅','可乐','糖醋','照烧','椒盐','油焖')) tags.add('oily');
+    if(hasAny('辣','麻','剁椒','鱼香','火爆')) tags.add('spicy');
+    if(hasAny('凉拌','黄瓜','苦瓜','海带')) tags.add('cool');
+    if(hasAny('炖','羊','鸡汤')) tags.add('warm');
+    if(hasAny('牛','鸡','羊','肉','虾','鱼','排骨','丸','蛋')) tags.add('protein');
+    if(hasAny('菠菜','西兰花','生菜','黄瓜','番茄','芹菜','豆芽','莴笋','油麦','茼蒿','白菜','花菜','藕','四季豆','笋','海带','木耳')) tags.add('fiber');
+    if(hasAny('菠菜','西兰花','生菜','番茄','黄瓜','白菜','油麦','茼蒿','莴笋','花菜','海带')) tags.add('vitamin');
+    if(type==='veg'){ tags.add('fiber'); tags.add('vitamin'); }
+    if(type==='meat') tags.add('protein');
+    return [...tags].filter(t=>FLAVOR_ORDER.includes(t));
+  }
+
+  const storedTagLabels = JSON.parse(localStorage.getItem(STORAGE_KEYS.flavorLabels) || 'null');
+  let FLAVOR_LABELS = {...DEFAULT_FLAVOR_LABELS, ...(storedTagLabels||{})};
+
+  const storedDishesRaw = JSON.parse(localStorage.getItem(STORAGE_KEYS.dishes) || localStorage.getItem('dishes') || 'null');
+  const storedDishes = Array.isArray(storedDishesRaw) ? storedDishesRaw.filter(d=>d && ALLOWED_DISH_NAMES.has(d.name)) : null;
+  const seedDishes = buildSeedDishes();
+  const seedTypeMap = new Map(seedDishes.map(d=>[d.name, d.type]));
+  
+  
+  let dishes = storedDishes ? [...storedDishes] : [];
+  seedDishes.forEach(sd=>{
+    if(!dishes.some(d=>d.name===sd.name)) dishes.push({...sd});
+  });
+  dishes = dishes.map((d,i)=>({id:i+1, name:d.name, type:seedTypeMap.get(d.name)||d.type, flavors:inferCommonFlavors(d.name, seedTypeMap.get(d.name)||d.type, d.flavors)}));
+  const allowedNameSet = new Set(dishes.map(d=>d.name));
+  let nextId = Math.max(...dishes.map(d=>d.id)) + 1;
+  let weekPlan = JSON.parse(localStorage.getItem(STORAGE_KEYS.weekPlan) || localStorage.getItem('weekPlan') || 'null') || DAYS.map(()=>({meat:null,veg:null}));
+  weekPlan = weekPlan.map(day=>({
+    meat: day && day.meat && allowedNameSet.has(day.meat.name) ? day.meat : null,
+    veg: day && day.veg && allowedNameSet.has(day.veg.name) ? day.veg : null,
+  }));
+  let libFilter = 'all';
+  let selectedFlavors = [];
+  let modalContext = null; // {dayIdx, slotType}
+  let preferenceMode = localStorage.getItem('mealplanner:preferenceMode:v1') || 'balanced';
+
+  const PREFERENCE_PROFILES = {
+    balanced: {label:'均衡', prefer:['light','fiber','protein','vitamin'], avoid:['oily','spicy'], meatBias:['light','protein'], vegBias:['fiber','vitamin']},
+    slim:     {label:'减脂日', prefer:['light','fiber','soup','vitamin'], avoid:['oily','spicy'], meatBias:['light','protein'], vegBias:['fiber','vitamin','soup']},
+    hearty:   {label:'下饭日', prefer:['spicy','oily','warm','protein'], avoid:['cool'], meatBias:['spicy','warm','protein'], vegBias:['fiber']},
+    light:    {label:'清淡日', prefer:['light','fiber','vitamin','soup'], avoid:['oily','spicy'], meatBias:['light','protein'], vegBias:['light','fiber','vitamin']},
+    soup:     {label:'汤菜日', prefer:['soup','light','vitamin','fiber'], avoid:['oily'], meatBias:['soup','light','protein'], vegBias:['soup','vitamin','fiber']}
+  };
+
+  function save(){
+    localStorage.setItem(STORAGE_KEYS.dishes, JSON.stringify(dishes));
+    localStorage.setItem(STORAGE_KEYS.weekPlan, JSON.stringify(weekPlan));
+    localStorage.setItem(STORAGE_KEYS.flavorLabels, JSON.stringify(FLAVOR_LABELS));
+    localStorage.setItem('mealplanner:preferenceMode:v1', preferenceMode);
+  }
+
+  // ─── TOAST ──────────────────────────────────────────────────────────────
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 2200);
+  }
+
+  // ─── TAG HELPERS / BACKUP ─────────────────────────────────────────────
+  function renderFlavorTagPicker(){
+    const box = document.getElementById('flavorTags');
+    box.innerHTML = FLAVOR_ORDER.map(k=>`<span class="tag ${selectedFlavors.includes(k)?'selected':''}" data-v="${k}">${FLAVOR_LABELS[k]||k}</span>`).join('');
+  }
+
+  function openTagEditor(){
+    const list = document.getElementById('tagEditorList');
+    document.getElementById('tagModalTitle').textContent = '编辑营养标签体系';
+    list.innerHTML = FLAVOR_ORDER.map(k=>`<label class="modal-item" style="cursor:default;display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center"><span>${k}</span><input type="text" data-key="${k}" value="${FLAVOR_LABELS[k]||''}" /></label>`).join('');
+    document.querySelector('#tagOverlay .btn.btn-primary').onclick = saveTagLabels;
+    document.getElementById('tagOverlay').classList.add('open');
+  }
+
+  function saveTagLabels(){
+    document.querySelectorAll('#tagEditorList input[data-key]').forEach(inp=>{
+      const k = inp.dataset.key;
+      FLAVOR_LABELS[k] = inp.value.trim() || DEFAULT_FLAVOR_LABELS[k] || k;
+    });
+    closeTagEditor();
+    renderFlavorTagPicker();
+  
+    renderLib(); renderWeek(); renderNutrition();
+    save();
+    showToast('标签体系已更新');
+  }
+
+  function closeTagEditor(){ document.getElementById('tagOverlay').classList.remove('open'); }
+
+  function openDishTagEditor(id){
+    const dish = dishes.find(d=>d.id===id);
+    if(!dish) return;
+    const list = document.getElementById('tagEditorList');
+    document.getElementById('tagModalTitle').textContent = `编辑标签：${dish.name}`;
+    list.innerHTML = FLAVOR_ORDER.map(k=>`<label class="modal-item" style="cursor:pointer;display:flex;align-items:center;gap:8px"><input type="checkbox" data-key="${k}" ${dish.flavors.includes(k)?'checked':''} /><span>${FLAVOR_LABELS[k]||k}</span></label>`).join('');
+    document.querySelector('#tagOverlay .btn.btn-primary').onclick = ()=>{
+      dish.flavors = [...document.querySelectorAll('#tagEditorList input[type="checkbox"]:checked')].map(x=>x.dataset.key);
+      weekPlan = weekPlan.map(day=>({meat: day.meat && day.meat.id===dish.id ? {...dish} : day.meat, veg: day.veg && day.veg.id===dish.id ? {...dish} : day.veg}));
+      save(); closeTagEditor();
+      document.getElementById('tagModalTitle').textContent = '编辑营养标签体系';
+      document.querySelector('#tagOverlay .btn.btn-primary').onclick = saveTagLabels;
+      renderLib(); renderWeek(); renderNutrition(); renderTip();
+      showToast(`已更新「${dish.name}」标签`);
+    };
+    document.getElementById('tagOverlay').classList.add('open');
+  }
+
+  function triggerImport(){ document.getElementById('importFile').click(); }
+
+  function exportData(){
+    const payload = { exportedAt:new Date().toISOString(), dishes, weekPlan, flavorLabels:FLAVOR_LABELS, version:2 };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `meal-planner-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    localStorage.setItem(STORAGE_KEYS.backupHint, new Date().toISOString());
+    showToast('备份文件已导出');
+  }
+
+  document.getElementById('importFile').addEventListener('change', e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const data = JSON.parse(reader.result);
+        if(!Array.isArray(data.dishes)) throw new Error('invalid');
+        dishes = data.dishes.map((d,i)=>({id:i+1,name:d.name,type:d.type,flavors:Array.isArray(d.flavors)?d.flavors:[]}));
+        nextId = Math.max(...dishes.map(d=>d.id)) + 1;
+        weekPlan = Array.isArray(data.weekPlan) ? data.weekPlan : DAYS.map(()=>({meat:null,veg:null}));
+        FLAVOR_LABELS = {...DEFAULT_FLAVOR_LABELS, ...(data.flavorLabels||{})};
+        selectedFlavors = [];
+        save();
+        renderFlavorTagPicker();
+  
+        renderLib(); renderWeek(); renderNutrition(); renderTip();
+        showToast('导入成功，数据已恢复');
+      }catch(err){ showToast('导入失败：文件格式不正确'); }
+      e.target.value = '';
+    };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  document.getElementById('tagOverlay').addEventListener('click', e=>{
+    if(e.target===document.getElementById('tagOverlay')) closeTagEditor();
+  });
+
+  document.getElementById('shoppingOverlay').addEventListener('click', e=>{
+    if(e.target===document.getElementById('shoppingOverlay')) closeShoppingList();
+  });
+
+  // ─── FLAVOR TAGS ────────────────────────────────────────────────────────
+  document.getElementById('flavorTags').addEventListener('click', e=>{
+    const tag = e.target.closest('.tag'); if(!tag) return;
+    const v = tag.dataset.v;
+    if(selectedFlavors.includes(v)) selectedFlavors = selectedFlavors.filter(x=>x!==v);
+    else selectedFlavors.push(v);
+    renderFlavorTagPicker();
+  
+  });
+
+  // ─── ADD DISH ───────────────────────────────────────────────────────────
+  function addDish(){
+    const name = document.getElementById('dishInput').value.trim();
+    if(!name){ showToast('请输入菜名'); return; }
+    if(dishes.find(d=>d.name===name)){ showToast('菜库中已有该菜品'); return; }
+    const type = document.getElementById('typeSelect').value;
+    dishes.push({id:nextId++, name, type, flavors:[...selectedFlavors]});
+    save(); renderLib(); renderWeek();
+    document.getElementById('dishInput').value = '';
+    selectedFlavors = [];
+    renderFlavorTagPicker();
+  
+    showToast(`「${name}」已加入菜库`);
+  }
+  document.getElementById('dishInput').addEventListener('keydown', e=>{ if(e.key==='Enter') addDish(); });
+
+  // ─── LIBRARY ────────────────────────────────────────────────────────────
+  function filterLib(type, btn){
+    libFilter = type;
+    document.querySelectorAll('.f-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderLib();
+  }
+
+  function renderTagBadges(flavorArr, max=2){
+    const arr = Array.isArray(flavorArr) ? flavorArr : [];
+    const shown = arr.slice(0, max).map(f=>`<span class="mtag ${f}">${FLAVOR_LABELS[f]||f}</span>`).join('');
+    const more = arr.length > max ? `<span class="mtag more">更多+${arr.length-max}</span>` : '';
+    return shown + more;
+  }
+
+  function renderLib(){
+    const list = document.getElementById('dishList');
+    const filtered = libFilter==='all' ? dishes : dishes.filter(d=>d.type===libFilter);
+    list.innerHTML = filtered.map(d=>{
+      const tags = renderTagBadges(d.flavors, 2);
+      return `<div class="dish-item">
+        <div class="dot dot-${d.type}"></div>
+        <span class="dish-name">${d.name}</span>
+        <div class="dish-tags">${tags}</div>
+        
+        
+        <button class="btn btn-ghost" style="padding:3px 7px;font-size:.72rem" onclick="openDishTagEditor(${d.id})">标签</button>
+        <button class="btn btn-danger" onclick="deleteDish(${d.id})">删除</button>
+      </div>`;
+    }).join('');
+  }
+
+  function deleteDish(id){
+    const d = dishes.find(x=>x.id===id);
+    dishes = dishes.filter(x=>x.id!==id);
+    // remove from plan
+    weekPlan.forEach(day=>{
+      if(day.meat && day.meat.id===id) day.meat=null;
+      if(day.veg  && day.veg.id===id)  day.veg=null;
+    });
+    save(); renderLib(); renderWeek();
+    if(d) showToast(`「${d.name}」已删除`);
+  }
+
+  function setPreferenceMode(mode){
+    if(!PREFERENCE_PROFILES[mode]) return;
+    preferenceMode = mode;
+    document.querySelectorAll('.pref-btn').forEach(b=>b.classList.toggle('active', b.dataset.mode===mode));
+    save();
+    renderTip();
+    showToast(`已切换为${PREFERENCE_PROFILES[mode].label}偏好`);
+  }
+
+  function preferenceScore(dish, profile){
+    const fs = dish.flavors || [];
+    let s = 0;
+    profile.prefer.forEach(k=>{ if(fs.includes(k)) s += 2; });
+    profile.avoid.forEach(k=>{ if(fs.includes(k)) s -= 2; });
+    return s;
+  }
+
+  function rankByPreference(pool, type){
+    const profile = PREFERENCE_PROFILES[preferenceMode] || PREFERENCE_PROFILES.balanced;
+    const bias = type==='meat' ? profile.meatBias : profile.vegBias;
+    return [...pool].sort((a,b)=>{
+      const af = preferenceScore(a, profile) + (a.flavors||[]).filter(f=>bias.includes(f)).length;
+      const bf = preferenceScore(b, profile) + (b.flavors||[]).filter(f=>bias.includes(f)).length;
+      return bf - af;
+    });
+  }
+
+  // ─── RANDOM PLAN ────────────────────────────────────────────────────────
+  function randomPlan(){
+    const meats = dishes.filter(d=>d.type==='meat');
+    const vegs  = dishes.filter(d=>d.type==='veg');
+    if(meats.length < 5){ showToast('荤菜不足5种，请先添加更多荤菜'); return; }
+    if(vegs.length  < 5){ showToast('素菜不足5种，请先添加更多素菜'); return; }
+
+    const btn = document.getElementById('randomBtn');
+    btn.classList.add('rolling');
+    setTimeout(()=>btn.classList.remove('rolling'), 520);
+
+    weekPlan = smartAssignPreferred(meats, vegs);
+    save();
+    renderWeek(true);
+    renderNutrition();
+    renderTip();
+  }
+
+  function smartAssignPreferred(meats, vegs){
+    const rankedMeats = rankByPreference(meats, 'meat');
+    const rankedVegs  = rankByPreference(vegs, 'veg');
+    // Shuffle the top candidates so each random call produces a different selection
+    const meatPool = shuffle([...rankedMeats.slice(0, 12)]).slice(0, 5);
+    // Take a larger candidate pool for vegs, then shuffle it so iteration order varies each time
+    const vegCandidates = shuffle([...rankedVegs.slice(0, Math.min(vegs.length, 18))]);
+
+    const usedVeg = new Set();
+    return DAYS.map((_,i)=>{
+      const meat = meatPool[i] || rankedMeats[0] || meats[0];
+      // Find the best complementary veg from the shuffled candidate pool
+      let best = null, bestScore = -999;
+      vegCandidates.forEach(v=>{
+        if(usedVeg.has(v.id)) return;
+        const s = complementPrefer(meat, v);
+        if(s > bestScore){ bestScore=s; best=v; }
+      });
+      // Fallback: any unused veg from the shuffled pool
+      if(!best) best = vegCandidates.find(v=>!usedVeg.has(v.id)) || rankedVegs[0] || vegs[0];
+      usedVeg.add(best.id);
+      return {meat, veg:best};
+    });
+  }
+
+  function complementPrefer(meat, veg){
+    let score = 0;
+    const profile = PREFERENCE_PROFILES[preferenceMode] || PREFERENCE_PROFILES.balanced;
+    const mf = meat.flavors || [], vf = veg.flavors || [];
+    if(mf.includes('oily')  && vf.includes('light'))  score += 3;
+    if(mf.includes('spicy') && vf.includes('cool'))   score += 3;
+    if(mf.includes('warm')  && vf.includes('cool'))   score += 2;
+    if(mf.includes('protein')&& vf.includes('fiber')) score += 2;
+    if(vf.includes('vitamin')) score += 1;
+    profile.prefer.forEach(k=>{ if(mf.includes(k)) score += 1; if(vf.includes(k)) score += 1; });
+    profile.avoid.forEach(k=>{ if(mf.includes(k)) score -= 2; if(vf.includes(k)) score -= 2; });
+    if(mf.includes('oily')  && vf.includes('oily'))   score -= 3;
+    if(mf.includes('spicy') && vf.includes('spicy'))  score -= 2;
+    return score;
+  }
+
+  function smartAssign(meats, vegs){
+    // Score-based matching: pair heavy meat with light veg, spicy meat with cool veg, etc.
+    const meatPool = shuffle([...meats]).slice(0, 5);
+    const vegPool  = shuffle([...vegs]).slice(0, 5);
+
+    // Try to balance: for each day pick complementary veg for the chosen meat
+    const usedVeg = new Set();
+    const plan = DAYS.map((_,i)=>{
+      const meat = meatPool[i];
+      // score each remaining veg
+      let best = null, bestScore = -99;
+      vegs.forEach(v=>{
+        if(usedVeg.has(v.id)) return;
+        const s = complement(meat, v);
+        if(s > bestScore){ bestScore=s; best=v; }
+      });
+      if(!best){
+        // fallback
+        const remaining = vegPool.filter(v=>!usedVeg.has(v.id));
+        best = remaining[0] || vegs[0];
+      }
+      usedVeg.add(best.id);
+      return {meat, veg:best};
+    });
+    return plan;
+  }
+
+  function complement(meat, veg){
+    let score = 0;
+    const mf = meat.flavors, vf = veg.flavors;
+    if(mf.includes('oily')  && vf.includes('light'))  score += 3;
+    if(mf.includes('spicy') && vf.includes('cool'))   score += 3;
+    if(mf.includes('warm')  && vf.includes('cool'))   score += 2;
+    if(mf.includes('rich')  && vf.includes('light'))  score += 2;
+    if(mf.includes('rich')  && vf.includes('fiber'))  score += 2;
+    if(mf.includes('protein')&& vf.includes('fiber')) score += 1;
+    // Penalize same-flavor combos that clash
+    if(mf.includes('oily')  && vf.includes('oily'))   score -= 3;
+    if(mf.includes('spicy') && vf.includes('spicy'))  score -= 2;
+    return score;
+  }
+
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr; }
+
+  // ─── RENDER WEEK ────────────────────────────────────────────────────────
+  function renderWeek(animate){
+    const grid = document.getElementById('weekGrid');
+    grid.innerHTML = DAYS.map((day,i)=>{
+      const plan = weekPlan[i];
+      const meatDish = plan.meat;
+      const vegDish  = plan.veg;
+      const delay = animate ? i*80 : 0;
+
+      const meatHTML = meatDish
+        ? `<div class="slot-name">${meatDish.name}</div>
+           <div class="slot-ftags">${renderTagBadges(meatDish.flavors, 2)}</div>`
+        : `<div class="slot-empty">点击选择</div>`;
+
+      const vegHTML = vegDish
+        ? `<div class="slot-name">${vegDish.name}</div>
+           <div class="slot-ftags">${renderTagBadges(vegDish.flavors, 2)}</div>`
+        : `<div class="slot-empty">点击选择</div>`;
+
+      return `<div class="day-card${animate?' revealing':''}" style="animation-delay:${delay}ms">
+        <div class="day-header">${day} <span class="day-cat">${(!meatDish||!vegDish)?'🐾':((meatDish.flavors||[]).includes('spicy')?'😼':((vegDish.flavors||[]).includes('light')?'😺':'🐱'))}</span></div>
+        <div class="day-meals">
+          <div class="meal-slot meat-slot" onclick="openModal(${i},'meat')">
+            <div class="slot-label">荤菜</div>
+            ${meatHTML}
+          </div>
+          <div class="meal-slot veg-slot" onclick="openModal(${i},'veg')">
+            <div class="slot-label">素菜</div>
+            ${vegHTML}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ─── MODAL ──────────────────────────────────────────────────────────────
+  function openModal(dayIdx, slotType){
+    modalContext = {dayIdx, slotType};
+    const title = DAYS[dayIdx] + (slotType==='meat' ? ' · 荤菜' : ' · 素菜');
+    document.getElementById('modalTitle').textContent = '选择菜品 — ' + title;
+    const pool = dishes.filter(d=>d.type===slotType);
+    document.getElementById('modalList').innerHTML = pool.map(d=>{
+      const tags = renderTagBadges(d.flavors, 2);
+      return `<div class="modal-item" onclick="pickDish(${d.id})">
+        <div class="dot dot-${d.type}"></div>
+        <span style="flex:1;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.35">${d.name}</span>
+        <div class="dish-tags">${tags}</div>
+      </div>`;
+    }).join('');
+    document.getElementById('overlay').classList.add('open');
+  }
+
+  function pickDish(id){
+    if(!modalContext) return;
+    const {dayIdx, slotType} = modalContext;
+    const dish = dishes.find(d=>d.id===id);
+    weekPlan[dayIdx][slotType] = dish;
+    save(); renderWeek(); renderNutrition(); renderTip();
+    closeModal();
+  }
+
+  function closeModal(){
+    document.getElementById('overlay').classList.remove('open');
+    modalContext = null;
+  }
+  document.getElementById('overlay').addEventListener('click', e=>{
+    if(e.target===document.getElementById('overlay')) closeModal();
+  });
+
+  // ─── NUTRITION ──────────────────────────────────────────────────────────
+  function renderNutrition(){
+    const allDishes = weekPlan.flatMap(d=>[d.meat,d.veg]).filter(Boolean);
+    const total = allDishes.length || 1;
+    const colors = ['#6db8a8','#e07cb8','#8ae06d','#e08a5a','#7bd4ff','#9be38f','#ffd36d','#ff9b9b','#cdb7ff','#9ec1ff','#94f0d0','#c1f58a','#ffb7e5'];
+    const focusKeys = ['light','protein','fiber','vitamin','soup','oily','spicy','warm'];
+    const bars = focusKeys.map((k, i)=>({ key:k, label:FLAVOR_LABELS[k]||k, color:colors[i%colors.length] }));
+    document.getElementById('nutrGrid').innerHTML = bars.map(b=>{
+      const count = allDishes.filter(d=>Array.isArray(d.flavors) && d.flavors.includes(b.key)).length;
+      const pct = Math.round(count/total*100);
+      return `<div class="nutr-item"><div class="nutr-label">${b.label}</div><div class="nutr-bar-wrap"><div class="nutr-bar" style="width:${pct}%;background:${b.color}"></div></div><div class="nutr-val" style="color:${b.color}">${pct}%</div></div>`;
+    }).join('');
+  }
+
+  // ─── TIP ────────────────────────────────────────────────────────────────
+  function renderTip(){
+    const tips = [];
+    const all = weekPlan.flatMap(d=>[d.meat,d.veg]).filter(Boolean);
+    const countTag = k => all.filter(d=>(d.flavors||[]).includes(k)).length;
+    weekPlan.forEach((day, i)=>{
+      if(!day.meat || !day.veg) return;
+      const mf = day.meat.flavors || [], vf = day.veg.flavors || [];
+      if(mf.includes('oily') && vf.includes('light'))  tips.push(`${DAYS[i]}搭配均衡，重口荤菜配清淡素菜`);
+      if(mf.includes('spicy') && vf.includes('cool'))  tips.push(`${DAYS[i]}辛辣配爽口，解腻更舒服`);
+      if(mf.includes('warm')  && vf.includes('fiber')) tips.push(`${DAYS[i]}温补搭高纤，体感更轻松`);
+    });
+    const filled = weekPlan.filter(d=>d.meat&&d.veg).length;
+    const spicyCnt = countTag('spicy');
+    const oilyCnt = countTag('oily');
+    const lightCnt = countTag('light');
+    const soupCnt = countTag('soup');
+    if(spicyCnt >= 5) tips.push('本周辛辣偏多，建议加两道清淡汤菜平衡口味。');
+    if(oilyCnt >= 5) tips.push('本周重油偏多，建议搭配凉拌菜或汤羹。');
+    if(lightCnt <= 2) tips.push('清淡菜偏少，可补充白灼/清蒸类菜品。');
+    if(soupCnt <= 1) tips.push('汤羹较少，晚餐可增加一份汤菜。');
+    let summary = `当前偏好：<strong>${(PREFERENCE_PROFILES[preferenceMode]||PREFERENCE_PROFILES.balanced).label}</strong>｜本周已配 <strong>${filled}/5</strong> 天。`;
+    if(tips.length) summary += '<br>' + tips.slice(0,4).map(t=>`· ${t}`).join('<br>');
+    else if(filled===5) summary += ' 搭配状态优秀，继续保持～';
+    document.getElementById('tipBox').innerHTML = '<strong>配菜建议：</strong>' + summary;
+  }
+
+  function closeShoppingList(){ document.getElementById('shoppingOverlay').classList.remove('open'); }
+
+  function buildShoppingList(){
+    const items = {meat:new Map(), veg:new Map(), seasoning:new Map()};
+    const add = (map, key)=> map.set(key, (map.get(key)||0)+1);
+    const seasonWords = ['蒜','姜','葱','椒','辣','酱','醋','糖','盐','蚝油','番茄','胡椒'];
+
+    weekPlan.flatMap(d=>[d.meat,d.veg]).filter(Boolean).forEach(d=>{
+      if(d.type==='meat') add(items.meat, d.name);
+      else add(items.veg, d.name);
+      seasonWords.forEach(w=>{ if(d.name.includes(w)) add(items.seasoning, w); });
+      if((d.flavors||[]).includes('spicy')) add(items.seasoning, '辣椒/辣酱');
+      if((d.flavors||[]).includes('soup')) add(items.seasoning, '葱姜（煲汤用）');
+    });
+
+    if(items.seasoning.size===0){ ['盐','生抽','蚝油'].forEach(x=>add(items.seasoning,x)); }
+    return items;
+  }
+
+  function openShoppingList(){
+    const list = buildShoppingList();
+    const renderCol = (title, map)=>`<div class="shop-col"><h4>${title}</h4><ul>${[...map.entries()].map(([k,v])=>`<li>• ${k} × ${v}</li>`).join('') || '<li>• 暂无</li>'}</ul></div>`;
+    document.getElementById('shoppingListContent').innerHTML = [
+      renderCol('🥩 肉类', list.meat),
+      renderCol('🥬 蔬菜/配菜', list.veg),
+      renderCol('🧂 调料', list.seasoning),
+    ].join('');
+    document.getElementById('shoppingOverlay').classList.add('open');
+  }
+
+  function shoppingText(){
+    const list = buildShoppingList();
+    const lines = ['本周购物清单'];
+    const pushMap = (title,map)=>{
+      lines.push(`\n${title}`);
+      if(!map.size){ lines.push('- 暂无'); return; }
+      [...map.entries()].forEach(([k,v])=>lines.push(`- ${k} x ${v}`));
+    };
+    pushMap('肉类', list.meat); pushMap('蔬菜/配菜', list.veg); pushMap('调料', list.seasoning);
+    return lines.join('\n');
+  }
+
+  async function copyShoppingList(){
+    try{ await navigator.clipboard.writeText(shoppingText()); showToast('购物清单已复制'); }
+    catch(e){ showToast('复制失败，请手动复制'); }
+  }
+
+  function exportShoppingListTxt(){
+    const blob = new Blob([shoppingText()], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `shopping-list-${new Date().toISOString().slice(0,10)}.txt`;
+    a.click(); URL.revokeObjectURL(a.href);
+    showToast('购物清单已导出');
+  }
+
+  // ─── WEEK LABEL ─────────────────────────────────────────────────────────
+  function updateWeekLabel(){
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMon = (day===0?-6:1-day);
+    const mon = new Date(now); mon.setDate(now.getDate()+diffToMon);
+    const fri = new Date(mon); fri.setDate(mon.getDate()+4);
+    const fmt = d=>`${d.getMonth()+1}月${d.getDate()}日`;
+    document.getElementById('weekLabel').textContent = `本周配菜计划（${fmt(mon)} — ${fmt(fri)}）`;
+  }
+
+  // ─── INIT ────────────────────────────────────────────────────────────────
+  updateWeekLabel();
+  renderFlavorTagPicker();
+  
+  renderLib();
+  renderWeek();
+  renderNutrition();
+  renderTip();
+  document.querySelectorAll('.pref-btn').forEach(b=>b.classList.toggle('active', b.dataset.mode===preferenceMode));
+  </script>
+</body>
+</html>
+            
